@@ -1,6 +1,9 @@
 .gradle/
 build/
 app/build/
+firmware/mr60fda2_esp32c6/build/
+firmware/mr60fda2_esp32c6/managed_components/
+firmware/mr60fda2_esp32c6/sdkconfig
 local.properties
 *.iml
 .idea/

@@ -22,6 +22,7 @@ fun EdgeDashboardScreen(vm: EdgeHubViewModel) {
     val chat by vm.chatHistory.collectAsStateWithLifecycle()
     val busy by vm.isQuerying.collectAsStateWithLifecycle()
 
+    var fda2WsUrl by remember { mutableStateOf("ws://192.168.4.1/ws") }
     var aiCamHost by remember { mutableStateOf("http://192.168.1.61") }
     var llmBaseUrl by remember { mutableStateOf("http://100.64.0.10:8080/v1") }
     var llmApiKey by remember { mutableStateOf("sk-local") }
@@ -94,6 +95,18 @@ fun EdgeDashboardScreen(vm: EdgeHubViewModel) {
                             Text("MR60FDA2 60GHz Radar", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                             OutlinedButton(onClick = { vm.reconnectFda2Usb() }) {
                                 Text("USB-OTG")
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(
+                                value = fda2WsUrl,
+                                onValueChange = { fda2WsUrl = it },
+                                label = { Text("Radar Wi-Fi WebSocket") },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Button(onClick = { vm.connectFda2Ws(fda2WsUrl) }) {
+                                Text("WS")
                             }
                         }
                         Text("Link: ${fda2.linkMode}", style = MaterialTheme.typography.labelMedium)

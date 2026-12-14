@@ -1,11 +1,14 @@
 package com.aireka.edgesensorhub
 
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.hardware.usb.UsbConstants
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
+import androidx.core.content.ContextCompat
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -35,11 +38,28 @@ class Fda2UsbSerialReader(private val context: Context) {
         }
 
         if (!usbManager.hasPermission(device)) {
+            val action = "com.aireka.edgesensorhub.USB_PERMISSION"
+            val receiver = object : BroadcastReceiver() {
+                override fun onReceive(ctx: Context?, intent: Intent?) {
+                    runCatching { context.unregisterReceiver(this) }
+                    if (usbManager.hasPermission(device)) {
+                        connectUsbOtg(scope)
+                    } else {
+                        _state.update { it.copy(connected = false, linkMode = "USB permission denied") }
+                    }
+                }
+            }
+            ContextCompat.registerReceiver(
+                context,
+                receiver,
+                IntentFilter(action),
+                ContextCompat.RECEIVER_NOT_EXPORTED
+            )
             val pi = PendingIntent.getBroadcast(
                 context,
                 0,
-                Intent("com.aireka.edgesensorhub.USB_PERMISSION"),
-                PendingIntent.FLAG_IMMUTABLE
+                Intent(action).setPackage(context.packageName),
+                PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             )
             usbManager.requestPermission(device, pi)
             _state.update { it.copy(linkMode = "Awaiting USB permission...") }
@@ -48,16 +68,24 @@ class Fda2UsbSerialReader(private val context: Context) {
 
         usbJob = scope.launch(Dispatchers.IO) {
             val connection = usbManager.openDevice(device) ?: return@launch
+            val commInterface = (0 until device.interfaceCount)
+                .map { device.getInterface(it) }
+                .firstOrNull { it.interfaceClass == UsbConstants.USB_CLASS_COMM }
             val dataInterface = (0 until device.interfaceCount)
                 .map { device.getInterface(it) }
-                .firstOrNull { it.interfaceClass == UsbConstants.USB_CLASS_CDC_DATA || it.endpointCount >= 2 }
+                .firstOrNull { it.interfaceClass == UsbConstants.USB_CLASS_CDC_DATA }
+                ?: (0 until device.interfaceCount)
+                    .map { device.getInterface(it) }
+                    .firstOrNull { it.endpointCount >= 2 }
                 ?: return@launch
 
+            commInterface?.let { connection.claimInterface(it, true) }
             connection.claimInterface(dataInterface, true)
 
+            val ctrlIfId = commInterface?.id ?: dataInterface.id
             val lineCoding = byteArrayOf(0x00, 0xC2.toByte(), 0x01, 0x00, 0x00, 0x00, 0x08)
-            connection.controlTransfer(0x21, 0x20, 0, dataInterface.id, lineCoding, lineCoding.size, 1000)
-            connection.controlTransfer(0x21, 0x22, 0x03, dataInterface.id, null, 0, 1000)
+            connection.controlTransfer(0x21, 0x20, 0, ctrlIfId, lineCoding, lineCoding.size, 1000)
+            connection.controlTransfer(0x21, 0x22, 0x03, ctrlIfId, null, 0, 1000)
 
             val inEndpoint = (0 until dataInterface.endpointCount)
                 .map { dataInterface.getEndpoint(it) }
@@ -79,6 +107,7 @@ class Fda2UsbSerialReader(private val context: Context) {
                 }
             } finally {
                 connection.releaseInterface(dataInterface)
+                commInterface?.let { connection.releaseInterface(it) }
                 connection.close()
                 _state.update { it.copy(connected = false, linkMode = "USB Disconnected") }
             }
