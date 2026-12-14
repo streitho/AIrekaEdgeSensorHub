@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Espressif USB JTAG/Serial (XIAO ESP32-C6 on MR60FDA2) -->
+    <usb-device vendor-id="12346" product-id="4097" />
+    <!-- WCH CH340 / CH343 -->
+    <usb-device vendor-id="6790" />
+    <!-- Silicon Labs CP210x -->
+    <usb-device vendor-id="4292" />
+</resources>
