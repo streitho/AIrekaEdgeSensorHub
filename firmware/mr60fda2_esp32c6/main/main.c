@@ -377,10 +377,11 @@ static void init_wifi_apsta(const char *saved_ssid, const char *saved_pass) {
     wifi_config_t sta_cfg;
     memset(&sta_cfg, 0, sizeof(sta_cfg));
     if (saved_ssid && saved_ssid[0] != '\0') {
-        snprintf(g_sta_ssid, sizeof(g_sta_ssid), "%s", saved_ssid);
-        snprintf((char *)sta_cfg.sta.ssid, sizeof(sta_cfg.sta.ssid), "%s", saved_ssid);
+        memset(g_sta_ssid, 0, sizeof(g_sta_ssid));
+        strncpy(g_sta_ssid, saved_ssid, sizeof(g_sta_ssid) - 1);
+        strncpy((char *)sta_cfg.sta.ssid, saved_ssid, sizeof(sta_cfg.sta.ssid) - 1);
         if (saved_pass) {
-            snprintf((char *)sta_cfg.sta.password, sizeof(sta_cfg.sta.password), "%s", saved_pass);
+            strncpy((char *)sta_cfg.sta.password, saved_pass, sizeof(sta_cfg.sta.password) - 1);
         }
     }
 
@@ -524,9 +525,10 @@ static esp_err_t http_wifi_cfg_handler(httpd_req_t *req) {
 
             wifi_config_t sta_cfg;
             memset(&sta_cfg, 0, sizeof(sta_cfg));
-            snprintf(g_sta_ssid, sizeof(g_sta_ssid), "%s", ssid);
-            snprintf((char *)sta_cfg.sta.ssid, sizeof(sta_cfg.sta.ssid), "%s", ssid);
-            snprintf((char *)sta_cfg.sta.password, sizeof(sta_cfg.sta.password), "%s", pass);
+            memset(g_sta_ssid, 0, sizeof(g_sta_ssid));
+            strncpy(g_sta_ssid, ssid, sizeof(g_sta_ssid) - 1);
+            strncpy((char *)sta_cfg.sta.ssid, ssid, sizeof(sta_cfg.sta.ssid) - 1);
+            strncpy((char *)sta_cfg.sta.password, pass, sizeof(sta_cfg.sta.password) - 1);
             esp_wifi_disconnect();
             esp_wifi_set_config(WIFI_IF_STA, &sta_cfg);
             esp_wifi_connect();
